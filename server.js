@@ -81,18 +81,26 @@ const assignmentSchema = new mongoose.Schema({
 
 const Assignment = mongoose.model('Assignment', assignmentSchema);
 
-// Initialize Admin User
+// Initialize Admin User from .env
 async function initializeAdmin() {
   try {
-    const adminExists = await User.findOne({ email: 'admin@school.com' });
+    const adminEmail = process.env.ADMIN_EMAIL;
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    
+    if (!adminEmail || !adminPassword) {
+      console.warn('⚠️  ADMIN_EMAIL or ADMIN_PASSWORD not set in .env file');
+      return;
+    }
+    
+    const adminExists = await User.findOne({ email: adminEmail });
     
     if (!adminExists) {
-      const hashedPassword = await bcrypt.hash('admin123', 10);
+      const hashedPassword = await bcrypt.hash(adminPassword, 10);
       
       const admin = new User({
         firstName: 'Admin',
         lastName: 'User',
-        email: 'admin@school.com',
+        email: adminEmail,
         password: hashedPassword,
         role: 'admin',
         isApproved: true
@@ -103,8 +111,8 @@ async function initializeAdmin() {
     }
     
     console.log('\n🔑 ADMIN LOGIN:');
-    console.log('   📧 Email: admin@school.com');
-    console.log('   🔑 Password: admin123');
+    console.log(`   📧 Email: ${adminEmail}`);
+    console.log('   🔑 Password: [HIDDEN - from .env file]');
   } catch (error) {
     console.error('❌ Error initializing admin:', error.message);
   }
@@ -116,7 +124,7 @@ const authenticate = (req, res, next) => {
   if (!token) return res.status(401).json({ error: 'Access denied' });
 
   try {
-    const verified = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
+    const verified = jwt.verify(token, process.env.JWT_SECRET);
     req.user = verified;
     next();
   } catch (err) {
@@ -166,7 +174,7 @@ app.post('/api/login', async (req, res) => {
         firstName: user.firstName,
         lastName: user.lastName
       },
-      process.env.JWT_SECRET || 'your-secret-key',
+      process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
     
@@ -373,7 +381,6 @@ app.get('/api/users/stats', authenticate, requireRole('admin'), async (req, res)
 
 // ============= NEWS ROUTES =============
 
-// Get all public news
 // Get all public news
 app.get('/api/news', async (req, res) => {
   try {
@@ -655,7 +662,7 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`🌐 MongoDB Atlas: ${mongoose.connection.readyState === 1 ? 'Connected' : 'Disconnected'}`);
-  console.log(`\n🔑 Default admin credentials:`);
-  console.log(`   📧 Email: admin@school.com`);
-  console.log(`   🔑 Password: admin123`);
+  
+  // Don't show credentials in console
+  console.log(`\n🔑 Admin credentials loaded from .env file`);
 });
